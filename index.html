@@ -63,3 +63,112 @@
   </script>
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ethio Bingo</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    body { font-family: sans-serif; background: #1a1a2e; color: white; text-align: center; margin: 0; padding: 15px; }
+    h1 { color: #f39c12; margin: 5px 0; font-size: 24px; }
+    .call-box { background: #16213e; border: 2px solid #f39c12; border-radius: 12px; padding: 10px; max-width: 340px; margin: 10px auto; }
+    .current-num { font-size: 32px; font-weight: bold; color: #2ecc71; }
+    .history { font-size: 12px; color: #bdc3c7; margin-top: 4px; }
+    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 340px; margin: 15px auto; }
+    .header { background: #e94560; font-weight: bold; padding: 10px; border-radius: 8px; font-size: 18px; }
+    .cell { background: #16213e; border: 2px solid #0f3460; padding: 14px 4px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; user-select: none; }
+    .cell.marked { background: #2ecc71; color: #1a1a2e; border-color: #27ae60; }
+    .cell.free { background: #f39c12; color: #1a1a2e; border-color: #d68910; }
+    .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; max-width: 340px; margin: 10px auto; }
+    button { background: #e94560; color: white; border: none; padding: 12px 16px; font-size: 15px; border-radius: 8px; cursor: pointer; font-weight: bold; flex: 1; }
+    .btn-draw { background: #3498db; }
+    .btn-win { background: #2ecc71; color: #1a1a2e; }
+  </style>
+</head>
+<body>
+  <h1>🇪🇹 ETHIO BINGO</h1>
+  <div class="call-box">
+    <div style="font-size: 13px;">የወጣ ቁጥር</div>
+    <div class="current-num" id="called">--</div>
+    <div class="history" id="history">ጨዋታ ለመጀመር "ቁጥር አውጣ" ይንኩ</div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="btns">
+    <button class="btn-draw" onclick="drawNumber()">ቁጥር አውጣ</button>
+    <button class="btn-win" onclick="checkBingo()">ቢንጎ! (BINGO)</button>
+  </div>
+  <div class="btns">
+    <button onclick="generateBoard()">አዲስ ካርቴላ (New Card)</button>
+  </div>
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.expand();
+    }
+    let calledNumbers = [];
+    const letters = ['B', 'I', 'N', 'G', 'O'];
+
+    function generateBoard() {
+      calledNumbers = [];
+      document.getElementById('called').innerText = '--';
+      document.getElementById('history').innerText = 'ጨዋታ ለመጀመር "ቁጥር አውጣ" ይንኩ';
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+      letters.forEach(l => {
+        const div = document.createElement('div');
+        div.className = 'header';
+        div.innerText = l;
+        board.appendChild(div);
+      });
+      const ranges = [[1,15], [16,30], [31,45], [46,60], [61,75]];
+      let cols = ranges.map(([min, max]) => {
+        let nums = [];
+        while(nums.length < 5) {
+          let r = Math.floor(Math.random() * (max - min + 1)) + min;
+          if(!nums.includes(r)) nums.push(r);
+        }
+        return nums;
+      });
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          if (row === 2 && col === 2) {
+            cell.innerText = 'FREE';
+            cell.classList.add('free', 'marked');
+          } else {
+            cell.innerText = cols[col][row];
+            cell.onclick = function() {
+              this.classList.toggle('marked');
+            };
+          }
+          board.appendChild(cell);
+        }
+      }
+    }
+
+    function drawNumber() {
+      if (calledNumbers.length >= 75) {
+        alert("ሁሉም 75 ቁጥሮች ወጥተው አልቀዋል!");
+        return;
+      }
+      let num;
+      do {
+        num = Math.floor(Math.random() * 75) + 1;
+      } while (calledNumbers.includes(num));
+      calledNumbers.push(num);
+      let letter = letters[Math.floor((num - 1) / 15)];
+      document.getElementById('called').innerText = letter + '-' + num;
+      let recent = calledNumbers.slice(-5).map(n => letters[Math.floor((n - 1) / 15)] + '-' + n).join(', ');
+      document.getElementById('history').innerText = 'የቅርብ ጊዜ: ' + recent;
+    }
+
+    function checkBingo() {
+      alert("🎉 እንኳን ደስ አለዎት! ቢንጎ ብለዋል!");
+    }
+
+    generateBoard();
+  </script>
+</body>
+</html>
