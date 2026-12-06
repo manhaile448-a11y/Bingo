@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ethio Bingo</title>
-  <script src="https://telegram.org"></script>
+  <script src="https://telegram.org"<style>
   <style>
     body { font-family: sans-serif; background: #121212; color: white; text-align: center; margin: 0; padding: 15px; }
     h2 { color: #ffd700; margin-bottom: 5px; }
