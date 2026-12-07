@@ -4,6 +4,234 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ethio Bingo</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; font-family: sans-serif; margin: 0; padding: 0; }
+    body { background-color: #0f172a; color: white; padding: 15px; padding-bottom: 70px; }
+    .page { display: none; }
+    .active { display: block; }
+    
+    /* Header & Wallet */
+    .top-bar { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 12px; border-radius: 10px; margin-bottom: 15px; }
+    .balance { background: #eab308; color: #000; padding: 5px 10px; border-radius: 6px; font-weight: bold; }
+
+    /* Buttons */
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+    .btn-green { background: #22c55e; color: white; }
+    .btn-blue { background: #3b82f6; color: white; }
+    .btn-red { background: #ef4444; color: white; }
+
+    /* Cartela Selection Grid */
+    .cartela-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 15px; max-height: 380px; overflow-y: auto; }
+    .cartela-num { background: #1e293b; border: 1px solid #334155; padding: 12px 0; text-align: center; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    .cartela-num.selected { background: #eab308; color: black; border-color: #eab308; }
+
+    /* Bingo Board */
+    .called-box { background: #1e293b; border: 2px solid #eab308; border-radius: 12px; padding: 15px; text-align: center; margin-bottom: 15px; }
+    .called-number { font-size: 36px; font-weight: bold; color: #22c55e; margin: 5px 0; }
+    .bingo-header, .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .bingo-header div { background: #ef4444; text-align: center; padding: 10px; font-weight: bold; border-radius: 6px; }
+    .grid { margin-top: 6px; }
+    .cell { background: #1e293b; text-align: center; padding: 15px 0; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .cell.marked { background: #22c55e; color: white; }
+    .cell.free { background: #eab308; color: black; }
+
+    /* Wallet */
+    .card-box { background: #1e293b; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; margin-top: 8px; }
+
+    /* Bottom Navigation */
+    .nav-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: #1e293b; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #334155; }
+    .nav-item { color: #94a3b8; font-size: 14px; cursor: pointer; text-align: center; }
+    .nav-item.active-nav { color: #eab308; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <span id="player-name">ተጫዋች: እንግዳ</span>
+    <span class="balance">ቀሪ ሂሳብ: <span id="user-balance">100</span> ብር</span>
+  </div>
+
+  <!-- 1. የመግቢያ ገጽ (Home Page) -->
+  <div id="page-home" class="page active">
+    <div class="card-box" style="text-align: center; padding: 30px 15px;">
+      <h1 style="color: #eab308; margin-bottom: 10px;">🇪🇹 ETHIO BINGO</h1>
+      <p style="color: #cbd5e1; margin-bottom: 20px;">እንኳን በደህና መጡ! ካርቴላዎን መርጠው በመጫወት ያሸንፉ።</p>
+      <div style="background: #0f172a; padding: 15px; border-radius: 8px; text-align: left; font-size: 14px; color: #94a3b8; margin-bottom: 20px;">
+        <p>• መደብ: <b>10 ብር</b></p>
+        <p>• ቢንጎ ለመባል በአግድም፣ በቁመት ወይም በሰያፍ አንድ መስመር መሙላት አለብዎት።</p>
+      </div>
+      <button class="btn btn-green" onclick="showPage('page-select')">ጨዋታ ጀምር (ካርቴላ ምረጥ)</button>
+      <button class="btn btn-blue" onclick="showPage('page-wallet')">ዋሌት / ገንዘብ አስገባ</button>
+    </div>
+  </div>
+
+  <!-- 2. የካርቴላ መምረጫ ገጽ (Cartela Selection) -->
+  <div id="page-select" class="page">
+    <h3>ካርቴላ ይምረጡ (1 - 100)</h3>
+    <p style="font-size: 13px; color: #94a3b8;">የመረጡት ካርቴላ ቁጥር: <b id="chosen-cartela" style="color: #eab308;">የለም</b></p>
+    <div class="cartela-grid" id="cartela-list"></div>
+    <button class="btn btn-green" onclick="startGame()">ጨዋታውን ጀምር (10 ብር)</button>
+  </div>
+
+  <!-- 3. የቢንጎ ጨዋታ ገጽ (Game Board) -->
+  <div id="page-game" class="page">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+      <span>ካርቴላ #<b id="active-cartela-num">--</b></span>
+      <span style="color: #eab308; cursor: pointer;" onclick="showPage('page-select')">ካርቴላ ቀይር</span>
+    </div>
+    <div class="called-box">
+      <div style="font-size: 13px; color: #94a3b8;">የወጣ ቁጥር</div>
+      <div class="called-number" id="current-call">--</div>
+      <div style="font-size: 12px; color: #94a3b8;" id="history">የቅርብ ጊዜ: የለም</div>
+    </div>
+    <div class="bingo-header">
+      <div>B</div><div>I</div><div>N</div><div>G</div><div>O</div>
+    </div>
+    <div class="grid" id="bingo-grid"></div>
+    <div style="display: flex; gap: 10px; margin-top: 15px;">
+      <button class="btn btn-blue" onclick="drawNumber()">ቁጥር አውጣ</button>
+      <button class="btn btn-green" onclick="claimBingo()">ቢንጎ! (BINGO)</button>
+    </div>
+  </div>
+
+  <!-- 4. የዋሌት ገጽ (Wallet Page) -->
+  <div id="page-wallet" class="page">
+    <div class="card-box">
+      <h3>ገንዘብ ማስገቢያ (Deposit)</h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-top: 5px;">በቴሌብር ወይም በሲቢኢ ብር ማስገባት የሚፈልጉትን መጠን ያስገቡ፦</p>
+      <input type="number" id="deposit-amount" placeholder="መጠን በብር (ለምሳሌ 50)">
+      <button class="btn btn-green" onclick="depositMoney()">ገንዘብ አስገባ</button>
+    </div>
+    <div class="card-box">
+      <h3>ገንዘብ ማውጫ (Withdraw)</h3>
+      <input type="text" placeholder="ስልክ ቁጥር (09...)">
+      <input type="number" id="withdraw-amount" placeholder="የሚወጣ መጠን በብር">
+      <button class="btn btn-red" onclick="withdrawMoney()">ገንዘብ አውጣ</button>
+    </div>
+  </div>
+
+  <!-- የታችኛው መቀያየሪያ (Bottom Navigation) -->
+  <div class="nav-bar">
+    <div class="nav-item active-nav" onclick="showPage('page-home', this)">🏠 መግቢያ</div>
+    <div class="nav-item" onclick="showPage('page-select', this)">🔢 ካርቴላ</div>
+    <div class="nav-item" onclick="showPage('page-wallet', this)">💳 ዋሌት</div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      document.getElementById('player-name').innerText = "ተጫዋች: " + tg.initDataUnsafe.user.first_name;
+    }
+
+    let balance = 100;
+    let selectedCartela = null;
+    let calledNumbers = [];
+    const letters = ['B', 'I', 'N', 'G', 'O'];
+
+    // ገጾችን መቀያየሪያ
+    function showPage(pageId, navEl) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      if (navEl) {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active-nav'));
+        navEl.classList.add('active-nav');
+      }
+    }
+
+    // ከ1 እስከ 100 ካርቴላዎችን መፍጠር
+    const cartelaList = document.getElementById('cartela-list');
+    for (let i = 1; i <= 100; i++) {
+      const div = document.createElement('div');
+      div.className = 'cartela-num';
+      div.innerText = i;
+      div.onclick = () => {
+        document.querySelectorAll('.cartela-num').forEach(c => c.classList.remove('selected'));
+        div.classList.add('selected');
+        selectedCartela = i;
+        document.getElementById('chosen-cartela').innerText = "#" + i;
+      };
+      cartelaList.appendChild(div);
+    }
+
+    // ጨዋታ መጀመር
+    function startGame() {
+      if (!selectedCartela) {
+        alert("እባክዎ መጀመሪያ ካርቴላ ይምረጡ!");
+        return;
+      }
+      if (balance < 10) {
+        alert("በቂ ቀሪ ሂሳብ የለዎትም! እባክዎ ገንዘብ ያስገቡ።");
+        showPage('page-wallet');
+        return;
+      }
+      balance -= 10;
+      document.getElementById('user-balance').innerText = balance;
+      document.getElementById('active-cartela-num').innerText = selectedCartela;
+      calledNumbers = [];
+      document.getElementById('current-call').innerText = "--";
+      document.getElementById('history').innerText = "የቅርብ ጊዜ: የለም";
+      generateCard();
+      showPage('page-game');
+    }
+
+    // 5x5 የቢንጎ ካርቴላ መፍጠር
+    function generateCard() {
+      const grid = document.getElementById('bingo-grid');
+      grid.innerHTML = '';
+      const columns = [
+        getRandomNumbers(1, 15, 5),
+        getRandomNumbers(16, 30, 5),
+        getRandomNumbers(31, 45, 5),
+        getRandomNumbers(46, 60, 5),
+        getRandomNumbers(61, 75, 5)
+      ];
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          if (row === 2 && col === 2) {
+            cell.innerText = 'FREE';
+            cell.classList.add('marked', 'free');
+          } else {
+            cell.innerText = columns[col][row];
+            cell.onclick = () => cell.classList.toggle('marked');
+          }
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    function getRandomNumbers(min, max, count) {
+      let nums = [];
+      while (nums.length < count) {
+        let r = Math.floor(Math.random() * (max - min + 1)) + min;
+        if (!nums.includes(r)) nums.push(r);
+      }
+      return nums;
+    }
+
+    function drawNumber() {
+      if (calledNumbers.length >= 75) return alert("ሁሉም ቁጥሮች ወጥተዋል!");
+      let num;
+      do { num = Math.floor(Math.random() * 75) + 1; } while (calledNumbers.includes(num));
+      calledNumbers.push(num);
+      let letter = letters[Math.floor((num - 1) / 15)];
+      document.getElementById('current-call').innerText = `${letter}-${num}`;
+      let recent = calledNumbers.slice(-4).map(n => letters[Math.floor((n - 1) / 15)] + '-' + n).join(', ');
+      document.getElementById('history').innerText = `የቅርብ ጊዜ: ${recent}`;
+    }
+
+    function claimBingo() {
+!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ethio Bingo</title>
   3. script src="https://telegram.org"></script><style>
     body { font-family: sans-serif; background: #121212; color: white; text-align: center; margin: 0; padding: 15px; }
     h2 { color: #ffd700; margin-bottom: 5px; }
